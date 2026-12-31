@@ -5,6 +5,7 @@
     "headline": "air ?strikes?|missiles?|invasion|invade[sd]?|troops|cease-?fire|truce|naval blockade|blockade|drone (attack|strike)s?|drones|military (action|operation|strike|build-?up|aid)|war (in|with|on|over|between)|(ukraine|gaza|iran|trade|cuba|civil) war|defen[cs]e (budget|spending|pact)|nato|warships?|nuclear (weapons?|talks|deal|programme|program)|(us|u\\.s\\.|american|israeli|russian|iranian|trump'?s?) (attacks?|strikes?)|strikes? (on|in|against) [A-Z]",
     "themes": ["ARMEDCONFLICT", "WB_2462_POLITICAL_VIOLENCE_AND_WAR", "EPU_CATS_NATIONAL_SECURITY"],
     "sectors": ["Defence", "Oil & gas", "Airlines"],
+    "smaller": ["Gold & silver", "Space"],
     "effect": "Conflict, or higher defence budgets, tends to raise expectations for defence demand. Oil often reacts when a producer or shipping route is involved."
   },
   "oil": {
@@ -13,6 +14,7 @@
     "headline": "crude|opec\\+?|brent|oil (prices?|supply|supplies|output|exports?|production|markets?|tankers?|field|giant|demand|stocks)|(russian|iranian|venezuelan|cuban|saudi) oil|oil (rises?|falls?|jumps?|slips?|gains?|drops?|climbs?|surges?|settles?|steadies|edges)|natural gas|gas prices?|lng|petrol prices?|gasoline prices?|pipeline|refiner(y|ies)|strait of hormuz|energy (crisis|prices?|supply)",
     "themes": ["ECON_OILPRICE", "ENV_OIL", "WB_539_OIL_AND_GAS_POLICY_STRATEGY_AND_INSTITUTIONS", "ECON_GASOLINEPRICE", "ECON_HEATINGOIL"],
     "sectors": ["Oil & gas", "Airlines", "Shipping"],
+    "smaller": ["Nuclear & uranium", "Clean energy"],
     "effect": "Disruption to supply tends to push oil up and raise fuel costs. Extra supply or weaker demand does the opposite."
   },
   "rates": {
@@ -21,14 +23,25 @@
     "headline": "interest rates?|rate (cuts?|hikes?|rises?|decision|hold|path)|(cuts?|raises?|holds?|hikes?) (interest )?rates|federal reserve|the fed|fed (chair|officials?|minutes|governor|president|holds|cuts|raises)|fomc|bank of england|bank of japan|boj|ecb|european central bank|central bank|monetary policy|rbi|pboc|(bond|gilt|treasury) yields?|quantitative",
     "themes": ["ECON_INTEREST_RATES", "ECON_CENTRALBANK", "EPU_POLICY_INTEREST_RATES", "EPU_CATS_MONETARY_POLICY", "EPU_POLICY_FEDERAL_RESERVE"],
     "sectors": ["Banks", "Technology", "Housebuilders"],
+    "smaller": ["Fintech & crypto", "Gold & silver"],
     "effect": "Rates that are higher than expected often weigh on growth shares and may widen bank margins. Lower rates tend to do the reverse."
+  },
+  "minerals": {
+    "label": "Critical minerals",
+    "weight": 1.0,
+    "headline": "rare[- ]earths?|(critical|strategic) minerals?|lithium (price|mine|miner|mining|supply|output|project|deal|exports?|producers?|demand)s?|cobalt (price|mine|supply|exports?|quota)s?|copper (price|mine|miner|supply|output|tariff|import|demand|deal|smelter|futures|hits|jumps|slides|falls|rises|surges)s?|uranium (price|mine|miner|supply|imports?|stock|demand|futures)s?|nickel (price|mine|supply|output|exports?|quota)s?|(graphite|gallium|germanium|antimony|tungsten|manganese|titanium|tin|zinc|aluminium|aluminum) (price|export|supply|mine|curb|ban|tariff|smelter|output)s?|gold (price|hits|jumps|slides|falls|rises|surges|rallies|miner|futures)s?|silver (price|hits|jumps|surges|futures)s?|mining (giant|deal|stocks?|shares|companies|licen[cs]es?)|mineral (deal|exports?|supply|rights|stockpile)s?",
+    "themes": ["ENV_MINING", "WB_2934_COPPER", "SLFID_MINERAL_RESOURCES", "ENV_METALS", "ECON_GOLDPRICE"],
+    "sectors": ["Critical minerals", "Mining", "Gold & silver"],
+    "smaller": ["Nuclear & uranium"],
+    "effect": "Limits on supply, such as export bans or mine closures, tend to lift the metal's price and help rival miners. New supply or weaker demand does the opposite."
   },
   "trade": {
     "label": "Trade and tariffs",
     "weight": 1.0,
-    "headline": "tariffs?|trade (war|deal|talks|pact|agreement|deficit|surplus|dispute|tensions?|curbs?|barriers?)|export (controls?|bans?|curbs?|restrictions?|licen[cs]es?)|import (dut(y|ies)|bans?|curbs?|tax)|customs dut(y|ies)|anti-?dumping|wto|rare earths?|supply chains?|chip (exports?|curbs?|ban)",
+    "headline": "tariffs?|trade (war|deal|talks|pact|agreement|deficit|surplus|dispute|tensions?|curbs?|barriers?)|export (controls?|bans?|curbs?|restrictions?|licen[cs]es?)|import (dut(y|ies)|bans?|curbs?|tax)|customs dut(y|ies)|anti-?dumping|wto|supply chains?|chip (exports?|curbs?|ban)",
     "themes": ["EPU_CATS_TRADE_POLICY", "WB_775_TRADE_POLICY_AND_INTEGRATION", "WB_2575_TRADE_POLICY_AND_INVESTMENT_AGREEMENTS", "WB_698_TRADE"],
     "sectors": ["Technology", "Semiconductors", "Carmakers", "Shipping"],
+    "smaller": ["Critical minerals", "Clean energy"],
     "effect": "New tariffs or export controls put pressure on companies that trade across the affected border. Easing them does the opposite."
   },
   "sanctions": {
@@ -37,6 +50,7 @@
     "headline": "sanctions?|sanctioned|asset freeze|frozen (russian |iranian )?assets|embargo|blacklist(s|ed)?|entity list",
     "themes": ["SANCTIONS"],
     "sectors": ["Oil & gas", "Banks", "Shipping"],
+    "smaller": ["Critical minerals", "Nuclear & uranium", "Gold & silver"],
     "effect": "Sanctions can cut supply from the target country and raise costs for companies that deal with it."
   },
   "regulation": {
@@ -45,6 +59,7 @@
     "headline": "anti-?trust|competition (watchdog|authority|commission)|monopoly|regulators?|regulatory|ftc|sec (sues|charges|probe|probes|fines)|watchdog|crackdown on|fined? [$£€]|[$£€][0-9.,]+ ?(million|billion|m|bn) fine|merger (probe|review|blocked)|digital markets act|(ai|crypto|tech|banking|online safety) (rules?|law|bill|act|regulations?)|windfall tax",
     "themes": ["EPU_CATS_REGULATION", "EPU_POLICY_REGULATORY", "EPU_CATS_FINANCIAL_REGULATION"],
     "sectors": ["Technology", "Banks", "Pharmaceuticals"],
+    "smaller": ["Fintech & crypto", "Cyber security"],
     "effect": "Tighter rules or fines can raise costs and limit growth for the companies covered. Looser rules can help them."
   },
   "economy": {
@@ -53,6 +68,7 @@
     "headline": "inflation|consumer prices|cpi|gdp|recession|unemployment|jobless claims|payrolls|jobs report|economic growth|economy (grows?|shrinks?|contracts?|slows?|expands?|proves)|(uk|us|u\\.s\\.|china'?s?|chinese|german|global|world|eurozone|japan'?s?|india'?s?) economy|debt ceiling|government shutdown|budget deficit|sovereign debt|credit rating|stock markets?|wall street|ftse( 100)?|s&p 500|nasdaq|dow jones|nikkei|sensex|house prices?|housing market|factory activity|manufacturing (activity|pmi)|pmi|retail sales|gold (prices?|hits|rises|falls|slips|surges)|dollar (rises|falls|slips|gains|weakens|strengthens)|(yen|yuan|rupee|pound|sterling|euro) (rises|falls|slips|gains|weakens|strengthens|hits)",
     "themes": ["ECON_INFLATION", "ECON_STOCKMARKET", "ECON_DEBT", "ECON_CURRENCY_EXCHANGE_RATE", "ECON_HOUSING_PRICES", "ECON_BUDGET_DEFICIT"],
     "sectors": ["Banks", "Retail", "Housebuilders"],
+    "smaller": ["Fintech & crypto", "Gold & silver"],
     "effect": "Data that beats or misses expectations can shift views on growth and interest rates, which moves shares broadly."
   },
   "companies": {
@@ -61,6 +77,7 @@
     "headline": "takeover|acquires?|acquisition|to buy .{3,40} for|merger|buyout|ipo|profit warning|(quarterly|annual|record) (profits?|earnings|revenue|loss(es)?)|files for bankruptcy|bankruptcy|collapses? into administration|job cuts|lay-?offs|recalls? .{0,30}(vehicles|cars)|shares (jump|surge|plunge|tumble|slump|soar|fall|rise|drop|slide)s?|stock (jumps|surges|plunges|tumbles|slumps|soars)|data cent(re|er)s?|chipmakers?|cyber-?attacks?|data breach|hack(s|ed|ers?)?|administration with|brink of administration|files? for administration|insolvency|\\$[0-9.]+ ?(million|billion|m|bn) (settlement|deal)|settlement",
     "themes": ["ECON_IPO", "ECON_MERGERS_ACQUISITIONS", "ECON_EARNINGSREPORT", "ECON_BANKRUPTCY"],
     "sectors": [],
+    "smaller": ["Cyber security"],
     "effect": "News like this mainly affects the company named, its rivals and its suppliers."
   }
 }

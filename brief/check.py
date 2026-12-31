@@ -33,6 +33,8 @@ _LONG_FORMS = {
     "doj": "Department of Justice", "sec": "Securities and Exchange Commission", "ftc": "Federal Trade Commission",
     "imf": "International Monetary Fund", "wto": "World Trade Organization Organisation", "pm": "Prime Minister",
 }
+_ARTICLE_DATE = re.compile(r'date="(\d{4})-\d\d-(\d\d)"')
+_MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
 COPY_LIMIT = 14  # consecutive words shared with a source before it counts as copying
 
 
@@ -87,18 +89,38 @@ def unknown_names(text: str, sources: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def wording(texts: dict[str, str], sources: str) -> list[str]:
+    """Invented figures and anything that reads as advice, in named pieces of text."""
+    found = []
+    # An article's date is not a figure from its text: "30 December" doesn't support "30%".
+    dates = _ARTICLE_DATE.findall(sources)
+    known = numbers(_ARTICLE_DATE.sub("", sources))
+    for name, text in texts.items():
+        for value in sorted(numbers(_without_dates(text, dates)) - known):
+            found.append(f"{name}: the figure {value:g} is not in the sources")
+        if match := _ADVICE.search(text):
+            found.append(f'{name}: "{match[0]}" reads as financial advice')
+    return found
+
+
+def _without_dates(text: str, dates: list[tuple[str, str]]) -> str:
+    """Drops "30 December" and "2026" when an article has that date."""
+    for year, day in dates:
+        day = str(int(day))
+        text = re.sub(rf"\b{day}(st|nd|rd|th)? (?={_MONTH})", "", text)
+        text = re.sub(rf"({_MONTH}) {day}\b(?!%)", r"\1", text)
+        text = re.sub(rf"\b{year}\b", "", text)
+    return text
+
+
 def problems(draft: dict, sources: str) -> list[str]:
     """Everything wrong with a draft, in words the AI can act on. Empty means it passed."""
     found = []
     prose = {k: draft[k] for k in ("headline", "what_happened", "why_markets_care", "effect", "effect_why")}
     prose |= {f"stock link for {s['ticker']}": s["link"] for s in draft["stocks"]}
 
-    known = numbers(sources)
-    for name, text in prose.items():
-        for value in sorted(numbers(text) - known):
-            found.append(f"{name}: the figure {value:g} is not in the sources")
-        if match := _ADVICE.search(text):
-            found.append(f'{name}: "{match[0]}" reads as financial advice')
+    prose |= {f"stock risk for {s['ticker']}": s["risk"] for s in draft["stocks"]}
+    found += wording(prose, sources)
 
     source_words = " ".join(_words(sources))
     if not draft["evidence"]:

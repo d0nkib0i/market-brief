@@ -6,7 +6,6 @@
     "dev": "next dev",
     "prebuild": "node scripts/copy-data.mjs",
     "build": "next build",
-    "test": "node --test \"lib/*.test.mjs\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

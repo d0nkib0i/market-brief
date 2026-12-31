@@ -61,6 +61,12 @@ def watch_next(date: str) -> list[dict]:
     return [e for e in calendar if date <= e["date"] <= end]
 
 
+def saved(first: str, before: str) -> list[dict]:
+    """The briefs from the first date up to, but not including, the second. Newest first."""
+    dates = sorted((p.stem for p in (config.DATA / "briefs").glob("*.enc")), reverse=True)
+    return [vault.read(f"briefs/{d}") for d in dates if first <= d < before]
+
+
 def save(brief: dict) -> None:
     """The brief itself, plus its line in the index that the archive page shows."""
     vault.write(f"briefs/{brief['date']}", brief)

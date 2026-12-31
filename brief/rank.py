@@ -113,12 +113,12 @@ def is_wrap(event: Event) -> bool:
     return sum(bool(pattern.search(a.title)) for a in event.articles) >= 0.5 * len(event.articles)
 
 
-def pick(ranked: list[Event]) -> list[Event]:
+def pick(ranked: list[Event], least: int = MIN_STORIES, most: int = MAX_STORIES, per_topic: int = MAX_PER_TOPIC) -> list[Event]:
     """The day's stories, with follow-ups folded into the story they belong to.
     One big event produces many headlines ("strikes on Cuba", "UN meets over
     Cuba") and would otherwise fill the whole brief."""
     chosen: list[tuple[Event, set[str]]] = []
-    per_topic: Counter[str] = Counter()
+    used: Counter[str] = Counter()
     for event in ranked:
         words = event_words(event)
         parent = next((c for c, w in chosen if _same_story(event, words, c, w)), None)
@@ -126,11 +126,11 @@ def pick(ranked: list[Event]) -> list[Event]:
             parent.related.append(event)
             continue
         topic = "wrap" if is_wrap(event) else event.topic
-        limit = 1 if topic == "wrap" else MAX_PER_TOPIC
-        full = len(chosen) >= MAX_STORIES or (len(chosen) >= MIN_STORIES and event.score < STRONG)
-        if not full and per_topic[topic] < limit:
+        limit = 1 if topic == "wrap" else per_topic
+        full = len(chosen) >= most or (len(chosen) >= least and event.score < STRONG)
+        if not full and used[topic] < limit:
             chosen.append((event, words))
-            per_topic[topic] += 1
+            used[topic] += 1
     stories = [event for event, _ in chosen]
     for story in stories:
         story.headline = headline_for([a for e in [story, *story.related] for a in e.articles])

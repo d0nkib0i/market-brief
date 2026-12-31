@@ -30,7 +30,7 @@ def draft(**changes):
         "why_markets_care": "About 20 million barrels of oil a day use this route.",
         "effect": "Oil may rise further.",
         "effect_why": "Shippers could avoid the route, which would tighten supply.",
-        "stocks": [{"ticker": "SHEL", "direction": "up", "link": "Sells oil and gas."}],
+        "stocks": [{"ticker": "SHEL", "direction": "up", "link": "Sells oil and gas.", "risk": "A ceasefire could reopen the route."}],
         "confidence": "high",
     } | changes
 
@@ -38,7 +38,7 @@ def draft(**changes):
 def answer(**changes):
     """The same draft as the model returns it."""
     reply = draft(**changes)
-    reply["stocks"] = [{"ticker": s["ticker"], "because": s["link"], "direction": s["direction"]} for s in reply["stocks"]]
+    reply["stocks"] = [{"ticker": s["ticker"], "because": s["link"], "direction": s["direction"], "risk": s["risk"]} for s in reply["stocks"]]
     sentences = check.sentences(reply.pop("what_happened"))
     reply["facts"] = [{"quote": q, "sentence": s} for q, s in zip(reply.pop("evidence"), sentences)]
     return reply
@@ -50,6 +50,7 @@ def verdict(*supported):
 
 OK = verdict(True, True, True)  # headline and two sentences
 OBJECTION = verdict(True, False, True)
+NONE_SMALLER = {"stocks": []}
 
 
 def test_a_sound_draft_passes():
@@ -63,7 +64,7 @@ def test_a_sound_draft_passes():
     ({"evidence": ["Four oil tankers struck mines in the Strait"]}, "not an exact quote"),
     ({"evidence": []}, "at least one exact quote"),
     ({"effect": "Investors should buy shares in Shell."}, "financial advice"),
-    ({"stocks": [{"ticker": "FAKE", "direction": "up", "link": "x"}]}, "not on the company list"),
+    ({"stocks": [{"ticker": "FAKE", "direction": "up", "link": "x", "risk": "y"}]}, "not on the company list"),
     ({"what_happened": TEXT}, "copied from a source"),
     ({"what_happened": "Three tankers hit mines, said Admiral Smith."}, 'name "Smith"'),
     ({"headline": "Three tankers hit mines near Qatar"}, 'name "Qatar"'),
@@ -90,6 +91,12 @@ def test_numbers_match_however_they_are_written():
     assert check.numbers("seven ships") == check.numbers("7 ships")
     assert check.numbers("the S&P 500 fell") == set()
     assert check.numbers("5% to 5 m") == {5, 5e6}
+
+
+def test_an_article_date_does_not_support_a_figure():
+    dated = '<article outlet="a.com" date="2026-12-30">\nOil rose.</article>'
+    assert check.wording({"x": "Oil rose on 30 December 2026.", "y": "Oil rose on December 30."}, dated) == []
+    assert len(check.wording({"x": "Oil rose 30%.", "y": "It earned $12 million."}, dated)) == 2
 
 
 def test_sentences_are_not_split_inside_abbreviations_or_figures():
@@ -121,15 +128,16 @@ def writer(monkeypatch):
 
 
 def test_a_draft_that_passes_is_published(writer):
-    result = writer(answer(), OK).write(EVENT, SOURCES)
-    assert result["stocks"] == [{"ticker": "SHEL", "name": "Shell", "sector": "Oil & gas", "direction": "up", "link": "Sells oil and gas."}]
+    result = writer(answer(), OK, NONE_SMALLER).write(EVENT, SOURCES)
+    assert result["stocks"] == [{"ticker": "SHEL", "name": "Shell", "sector": "Oil & gas", "direction": "up",
+                                 "link": "Sells oil and gas.", "risk": "A ceasefire could reopen the route."}]
     assert result["what_happened"] == draft()["what_happened"]
     assert result["confidence"] == "medium"  # one source can't support "high"
     assert "evidence" not in result
 
 
 def test_missing_full_stops_are_added(writer):
-    result = writer(answer(headline="Tankers hit mines.", effect="Oil may rise"), OK).write(EVENT, SOURCES)
+    result = writer(answer(headline="Tankers hit mines.", effect="Oil may rise"), OK, NONE_SMALLER).write(EVENT, SOURCES)
     assert (result["headline"], result["effect"]) == ("Tankers hit mines", "Oil may rise.")
 
 
@@ -137,7 +145,7 @@ def test_a_rejected_draft_is_rewritten_with_the_reasons(writer):
     w = writer(answer(effect="Oil may rise 10%."), answer(), OBJECTION)
     assert w.write(EVENT, SOURCES) is None  # the second draft failed the AI check
     assert "the figure 10 is not in the sources" in w.model.requests[1][1]
-    assert writer(answer(), OBJECTION, answer(), OK).write(EVENT, SOURCES)
+    assert writer(answer(), OBJECTION, answer(), OK, NONE_SMALLER).write(EVENT, SOURCES)
 
 
 def test_a_draft_that_could_not_be_checked_is_never_published(writer):
@@ -149,10 +157,27 @@ def test_a_failed_request_falls_back_to_headlines(writer):
 
 
 def test_the_model_can_only_pick_companies_that_fit_the_story(writer):
-    w = writer(answer(), OK)
+    w = writer(answer(), OK, NONE_SMALLER)
     w.write(EVENT, SOURCES)
     offered = w.model.requests[0][2]["properties"]["stocks"]["items"]["properties"]["ticker"]["enum"]
     assert "SHEL" in offered and len(offered) <= summarise.OPTIONS
+
+
+def test_smaller_companies_are_added_unless_their_wording_fails(writer):
+    good = {"ticker": "FRO", "because": "Tanker owners earn more when routes are longer", "risk": "The strait could reopen."}
+    bad = {"ticker": "APA", "because": "It could earn 30% more.", "risk": "Oil could fall."}
+    result = writer(answer(), OK, {"stocks": [good, bad]}).write(EVENT, SOURCES)
+    assert [(s["ticker"], s["direction"]) for s in result["stocks"]] == [("SHEL", "up"), ("FRO", "up")]
+    assert result["stocks"][1]["link"] == "Tanker owners earn more when routes are longer."
+    # A failed request costs the smaller companies, not the story.
+    for fault in (None, model.Unavailable("time limit reached")):
+        assert len(writer(answer(), OK, fault).write(EVENT, SOURCES)["stocks"]) == 1
+
+
+def test_only_smaller_companies_are_offered_as_smaller():
+    offered = summarise.smaller_companies_for(EVENT, {"FRO"})
+    assert offered and all(c.value < 50 and c.does for c in offered)
+    assert "FRO" not in {c.ticker for c in offered}
 
 
 def test_the_interesting_pick_can_be_none(writer):

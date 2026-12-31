@@ -2,10 +2,10 @@ name: Daily brief
 
 on:
   schedule:
-    # 04:17 UTC. The AI runs on this machine's processor, so a brief can take
-    # an hour. GitHub can also start scheduled runs late, more so on the hour,
-    # hence the odd minute.
-    - cron: "17 4 * * *"
+    # 05:17 UTC, which is after midnight in New York all year. That is when the
+    # day's share prices come out. GitHub can start scheduled runs late, more so
+    # on the hour, hence the odd minute.
+    - cron: "17 5 * * *"
   workflow_dispatch:
   push: # republish the site when its code changes, without making a new brief
     branches: [main]
@@ -62,6 +62,7 @@ jobs:
           BRIEF_PASSWORD: ${{ secrets.BRIEF_PASSWORD }}
           MARKETAUX_API_KEY: ${{ secrets.MARKETAUX_API_KEY }}
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+          MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
         run: |
           pip install -q -r requirements.txt
           python -m brief

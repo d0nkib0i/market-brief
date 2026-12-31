@@ -4,9 +4,9 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
-from . import publish, rank, track, vault
+from . import history, movers, past, picks, prices, publish, rank, track, vault
 from .articles import sources_for
 from .collect import collect
 from .group import group
@@ -41,7 +41,7 @@ def run(hours: int, use_ai: bool) -> None:
         except Unavailable as error:
             writer, note = None, _off(error)
 
-    date = publish.today()
+    today = publish.today()
     finished = []
     for number, event in enumerate(stories, 1):
         sources, draft = sources_for(event), None
@@ -50,13 +50,13 @@ def run(hours: int, use_ai: bool) -> None:
                 draft = writer.write(event, sources)
             except Unavailable as error:
                 writer, note = None, _off(error)
-        finished.append(publish.story(event, sources, draft, number, date))
+        finished.append(publish.story(event, sources, draft, number, today))
         # The run log of a public repository is public, so it must not name stories.
         log.info("Story %d of %d: %s", number, len(stories), finished[-1]["mode"])
         log.debug("  %s", finished[-1]["headline"])
 
     brief = {
-        "date": date,
+        "date": today,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "model": NAME if any(s["mode"] == "ai" for s in finished) else None,
         "note": note,
@@ -66,11 +66,40 @@ def run(hours: int, use_ai: bool) -> None:
             "outlets": len(extra.outlets),
             "sources": [{"outlet": s.article.outlet, "title": s.article.title, "url": s.article.url} for s in sources_for(extra)[:3]],
         },
-        "watch_next": publish.watch_next(date),
+        "watch_next": publish.watch_next(today),
+        "picks": None,
+        "movers": None,
     }
-    track.update(date)
+    shares = prices.Prices.from_settings()
+    try:
+        _extras(brief, writer, shares)
+    except Exception as error:  # these are additions, so a fault here must not lose the brief
+        log.debug("Extras failed", exc_info=True)
+        print(f"::warning::Brief published without some of its picks or movers: {type(error).__name__}", file=sys.stderr)
+    track.update(today, shares)
     publish.save(brief)
-    log.info("Saved the brief for %s and %d predictions", date, track.record(brief))
+    log.info("Saved the brief for %s and %d predictions", today, track.record(brief))
+
+
+def _extras(brief: dict, writer: Writer | None, shares: prices.Prices | None) -> None:
+    """Past events, top movers and top picks."""
+    today = brief["date"]
+    events, model = past.load(today), writer and writer.model
+    for story in brief["stories"]:
+        if story["mode"] != "ai":
+            continue
+        try:
+            story["similar"] = past.similar(story, events, model)
+        except Unavailable:
+            model = None
+            story["similar"] = past.similar(story, events)
+        if shares:
+            past.add_moves(story, shares)
+    if shares:
+        brief["movers"] = movers.movers(shares)
+    month = (date.fromisoformat(today) - timedelta(days=picks.MONTH)).isoformat()
+    brief["picks"] = picks.choose(brief, publish.saved(month, today), shares)
+    log.info("Picks: %s", {group: len(chosen) for group, chosen in brief["picks"].items()})
 
 
 def _off(error: Exception) -> str:
@@ -81,8 +110,9 @@ def _off(error: Exception) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m brief", description=__doc__)
-    parser.add_argument("command", nargs="?", default="run", choices=["run", "events", "track"],
-                        help="run: make today's brief. events: print the ranked list only. track: fill in due results.")
+    parser.add_argument("command", nargs="?", default="run", choices=["run", "events", "track", "history"],
+                        help="run: make today's brief. events: print the ranked list only. track: fill in due results. "
+                             "history: rebuild the list of past events (about half an hour).")
     parser.add_argument("--hours", type=int, default=24, help="how far back to look (default 24)")
     parser.add_argument("--no-ai", action="store_true", help="publish headlines only")
     parser.add_argument("-v", "--verbose", action="store_true", help="also log headlines; don't use this where the log is public")
@@ -94,7 +124,10 @@ def main() -> None:
         if args.command == "events":
             events(args.hours)
         elif args.command == "track":
-            track.update(publish.today())
+            track.update(publish.today(), prices.Prices.from_settings())
+        elif args.command == "history":
+            yesterday = date.fromisoformat(publish.today()) - timedelta(days=1)
+            history.build(yesterday - prices.YEARS_BACK, yesterday)
         else:
             run(args.hours, use_ai=not args.no_ai)
     except vault.Locked as error:

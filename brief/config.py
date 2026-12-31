@@ -24,6 +24,7 @@ class Topic:
     headline: re.Pattern
     themes: frozenset[str]
     sectors: tuple[str, ...]
+    smaller: tuple[str, ...]  # more sectors to look in for smaller companies
     effect: str
 
 
@@ -37,6 +38,9 @@ class Company:
     price_symbol: str
     pattern: re.Pattern
     ambiguous: bool  # the name is also an everyday word, such as Apple or Shell
+    us_symbol: str | None  # None if it isn't traded in the US
+    value: float | None  # in billions of dollars, December 2026
+    does: str  # what it does, for the less well-known ones
 
 
 @dataclass(frozen=True)
@@ -62,6 +66,7 @@ def topics() -> dict[str, Topic]:
             re.compile(rf"(?<!\w)(?:{t['headline']})(?!\w)", re.I),
             frozenset(t["themes"]),
             tuple(t["sectors"]),
+            tuple(t["smaller"]),
             t["effect"],
         )
         for key, t in _load("topics.json").items()
@@ -74,6 +79,8 @@ def companies() -> dict[str, Company]:
         c["ticker"]: Company(
             c["ticker"], c["name"], c["sector"], tuple(c["countries"]), c["size"], c["price_symbol"],
             _words(c["aliases"]), c.get("ambiguous", False),
+            c.get("us_symbol") or (None if c["price_symbol"].endswith(".LON") else c["price_symbol"]),
+            c.get("value"), c.get("does", ""),
         )
         for c in _load("companies.json")
     }
@@ -104,6 +111,12 @@ def headline_pattern(name: str) -> re.Pattern:
     parts = "|".join(_load("filters.json")[name])
     start = "" if name == "blocked_headlines" else r"(?<!\w)"
     return re.compile(f"{start}(?:{parts})", re.I)
+
+
+@cache
+def movers() -> dict[str, dict[str, str]]:
+    """The companies that top movers are picked from, as {"big": {ticker: name}, "smaller": ...}."""
+    return _load("movers.json")
 
 
 def calendar() -> list[dict]:

@@ -118,6 +118,10 @@ def test_config_is_consistent():
         assert set(topic.sectors) <= sectors, topic.key
     places = {code for c in config.companies().values() for code in c.countries}
     assert places - set(config.countries()) <= {"NO"}
+    for topic in config.topics().values():
+        assert set(topic.smaller) <= sectors, topic.key
+    big, smaller = config.movers()["big"], config.movers()["smaller"]
+    assert not big.keys() & smaller.keys()
     dates = [e["date"] for e in config.calendar()]
     assert dates == sorted(dates)
     assert all(e["link"].startswith("https://") for e in config.calendar())
@@ -156,3 +160,19 @@ def test_rerunning_a_day_replaces_its_predictions(private_data):
     assert track.record(brief) == 1
     track.record(brief)
     assert len(track.load()) == 1
+
+
+def test_steadier_picks_are_logged_once_a_month_and_checked_after_three(private_data):
+    def brief(day, picks):
+        return {"date": day, "stories": [], "picks": {"long_shot": [], "medium": [], "steady": picks}}
+
+    pick = {"ticker": "XOM", "name": "ExxonMobil", "confidence": "low", "story": {"id": "2026-12-01-1", "headline": "h"}}
+    track.record(brief("2026-12-02", [pick]))
+    track.record(brief("2026-12-03", [pick]))
+    assert [(r["date"], r["pick"]) for r in track.load()] == [("2026-12-02", "steady")]
+    row = track.load()[0]
+    prices = {"2026-12-01": 100.0, "2026-12-02": 99.0, "2026-12-09": 101.0, "2027-03-03": 110.0}
+    track.score(row, prices, "2027-03-04")
+    assert row["quarter"] == {"change": 10.0, "right": True}
+    track.record(brief("2027-01-04", [pick]))
+    assert len(track.load()) == 2

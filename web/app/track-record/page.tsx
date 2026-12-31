@@ -1,10 +1,11 @@
 "use client";
 
 import { Waiting, usePrivate } from "@/components/Vault";
+import { GROUPS } from "@/components/Markets";
 import type { Prediction } from "@/lib/data";
-import { shortDate } from "@/lib/data";
+import { percent, shortDate } from "@/lib/data";
 
-type Period = "day" | "week";
+type Period = "day" | "week" | "quarter";
 const ENOUGH = 30; // results needed before a percentage means much
 
 export default function TrackRecord() {
@@ -32,6 +33,22 @@ export default function TrackRecord() {
             Guessing would be right about half the time. Shares also move for reasons that have nothing to do with the
             story.
           </p>
+          <h2>Top picks</h2>
+          <dl className="totals">
+            {GROUPS.map(({ key, title }) => (
+              <Total
+                key={key}
+                label={`${title}, ${key === "steady" ? "after three months" : "after one week"}`}
+                rows={all.filter((row) => row.pick === key)}
+                period={key === "steady" ? "quarter" : "week"}
+              />
+            ))}
+          </dl>
+          <p className="quiet">
+            Over three months, big companies&apos; shares rise more often than they fall anyway, so the steadier picks need
+            to do much better than half to mean anything.
+          </p>
+          <h2>Everything so far</h2>
           <table>
             <thead>
               <tr>
@@ -86,8 +103,8 @@ function Outcome({ row, period }: { row: Prediction; period: Period }) {
   if (!result) return <td className="quiet">Not yet</td>;
   return (
     <td>
-      {result.change > 0 ? "+" : ""}
-      {result.change.toFixed(1)}%<br />
+      {percent(result.change)}
+      <br />
       <span className={result.right ? "right" : "wrong"}>{result.right ? "Right" : "Wrong"}</span>
     </td>
   );

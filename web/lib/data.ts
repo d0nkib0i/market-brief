@@ -15,6 +15,41 @@ export interface Stock {
   sector: string;
   direction: Direction;
   link: string;
+  risk?: string;
+  past?: Past;
+}
+
+/** What a share did around earlier news like this, compared with the US market. */
+export interface Past {
+  count: number;
+  up: number; // times it beat the market
+  middle: number; // the middle result, in percentage points
+}
+
+export type Group = "long_shot" | "medium" | "steady";
+
+export interface Pick {
+  ticker: string;
+  name: string;
+  does: string;
+  link: string;
+  risk?: string;
+  past?: Past;
+  confidence: Level;
+  stories: number;
+  story: { date: string; id: string; headline: string };
+  profile: { gain: number; worst: number; years: number } | null;
+}
+
+export interface Move {
+  ticker: string;
+  name: string;
+  change: number;
+}
+
+interface Moves {
+  up: Move[];
+  down: Move[];
 }
 
 export interface Story {
@@ -22,7 +57,6 @@ export interface Story {
   mode: "ai" | "headlines";
   topic: string;
   topic_label: string;
-  score: number; // how much the news matters, 0 to 100
   outlets: number;
   headline: string;
   what_happened?: string;
@@ -34,6 +68,7 @@ export interface Story {
   stocks: Stock[];
   confidence: Level;
   sources: Source[];
+  similar?: { date: string; headline: string }[]; // past events
 }
 
 export interface CalendarEntry {
@@ -50,6 +85,8 @@ export interface Brief {
   stories: Story[];
   interesting: { headline: string; outlets: number; sources: Source[] } | null;
   watch_next: CalendarEntry[];
+  picks?: Record<Group, Pick[]> | null; // briefs before January 2027 don't have these
+  movers?: { date: string; big: Moves; smaller: Moves } | null;
 }
 
 interface Result {
@@ -65,8 +102,10 @@ export interface Prediction {
   name: string;
   direction: "up" | "down";
   confidence: Level;
+  pick?: Group | null;
   day: Result | null;
   week: Result | null;
+  quarter?: Result | null; // steadier picks only
 }
 
 /** One line of the archive, newest first. */
@@ -79,12 +118,21 @@ export function longDate(date: string): string {
   return format(date, { weekday: "long", day: "numeric", month: "long" });
 }
 
+export function monthDate(date: string): string {
+  return format(date, { day: "numeric", month: "short", year: "numeric" });
+}
+
 export function shortDate(date: string): string {
   return format(date, { weekday: "short", day: "numeric", month: "short" });
 }
 
 function format(date: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** "+3.1%" or "−2.0%" */
+export function percent(value: number, digits = 1): string {
+  return `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(digits)}%`;
 }
 
 /** Reading time in minutes at 220 words a minute. */

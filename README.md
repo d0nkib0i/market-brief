@@ -15,17 +15,18 @@ there is no AI account, key or bill.
 2. In Settings > Pages, set Source to **GitHub Actions**.
 3. In Settings > Secrets and variables > Actions, add a repository secret named `BRIEF_PASSWORD`. Use at least 16
    characters that you use nowhere else, such as four or more random words, and keep a copy somewhere safe.
-4. In the Actions tab, open **Daily brief** and choose **Run workflow**. After that it runs by itself at 04:17 UTC. The
-   AI works slowly on a free machine, so allow about an hour.
+4. In the Actions tab, open **Daily brief** and choose **Run workflow**. After that it runs by itself at 05:17 UTC. The
+   AI works slowly on a free machine, so allow about half an hour.
 5. Open the site on your phone, choose **Add to Home Screen**, open it from there and type the password. Each device
    asks once.
 
-Two free keys add more. Add them as secrets in the same place.
+Three free keys add more. Add them as secrets in the same place.
 
 | Key | Adds |
 |---|---|
 | `MARKETAUX_API_KEY` ([marketaux.com](https://www.marketaux.com/)) | More company news |
-| `ALPHAVANTAGE_API_KEY` ([alphavantage.co](https://www.alphavantage.co/support/#api-key)) | Results on the track record page |
+| `MASSIVE_API_KEY` ([massive.com](https://massive.com/), the free Stocks Basic plan) | Top movers, what shares did around similar past events, the steadier picks, and most track record results |
+| `ALPHAVANTAGE_API_KEY` ([alphavantage.co](https://www.alphavantage.co/support/#api-key)) | Track record results for shares that aren't traded in the US |
 
 ## Run it on your computer
 
@@ -63,18 +64,20 @@ Copy `.env.example` to `.env` first and fill in the password. `python -m brief r
 | Rank | `brief/rank.py` | Scores coverage (40%), size of economy or company (25%), directness (35%) |
 | Summarise | `brief/summarise.py`, `brief/model.py` | Writes each story from the text of up to four articles |
 | Check | `brief/check.py` | Rejects figures, names and quotes not in the sources, copied text and anything like advice. A second AI pass then checks the claims |
+| Compare | `brief/past.py`, `brief/prices.py` | Finds similar news from the last two years and what each company's shares did around it |
+| Movers | `brief/movers.py` | The last trading day's biggest moves, without tiny companies or penny stocks |
+| Picks | `brief/picks.py` | Up to two long shots, two medium shots and two steadier companies, grouped by size and price history |
 | Publish | `brief/publish.py`, `brief/vault.py` | Locks the brief and saves it in `data/` for the site |
 | Track | `brief/track.py` | Logs each predicted direction and later compares it with the share price |
 
 A draft that fails gets one rewrite. If that fails too, the story runs with the outlets' headlines and no predictions.
 
-The site picks each day's **top picks** itself (`web/lib/picks.ts`): up to three companies, one per sector, with the
-strongest link to that day's news.
-
 ## Things you'll want to edit
 
 - `config/companies.json`: the only companies a story can link to.
-- `config/topics.json`: what counts as market news, and how much each topic matters.
+- `config/topics.json`: what counts as market news, and how much each topic matters. After a big change, run
+  `python -m brief history` to sort the past events again. It takes about half an hour.
+- `config/movers.json`: the companies top movers can come from, worth at least $1 billion in December 2026.
 - `config/filters.json`: blocked and trusted outlets, blocked headlines. A story needs at least one trusted outlet.
 - `config/calendar.json`: the "What to watch next" dates. It needs topping up during 2027. The run log warns when it is
   about to run out.
@@ -88,5 +91,7 @@ strongest link to that day's news.
   needs a paid plan.
 - **GDELT:** free, including commercial use, with a credit and link. The site footer has both.
 - **Marketaux:** the free plan allows 100 requests a day with 3 articles each. The script uses 20 requests.
+- **Massive:** the free plan allows 5 requests a minute, so prices add several minutes to a run. It is for personal use.
+  Sharing the site more widely may need a paid licence.
 - **Alpha Vantage:** the free key allows 25 requests a day. The script uses up to 20.
 - **Article text:** read to write and check summaries, never saved. Sites that disallow it in `robots.txt` are skipped.

@@ -50,7 +50,7 @@ def from_gdelt(hours: int, now: datetime) -> list[Article]:
     end = now.replace(minute=now.minute // 15 * 15, second=0, microsecond=0)
     stamps = [end - timedelta(minutes=15 * i) for i in range(hours * 4)]
     with ThreadPoolExecutor(8) as pool:
-        batches = list(pool.map(_gdelt_file, stamps))
+        batches = list(pool.map(gdelt_file, stamps))
     missing = sum(b is None for b in batches)
     # The newest file or two is often not published yet. More than a tenth
     # missing means GDELT has a gap and the brief would be skewed.
@@ -61,7 +61,7 @@ def from_gdelt(hours: int, now: datetime) -> list[Article]:
     return articles
 
 
-def _gdelt_file(stamp: datetime) -> list[Article] | None:
+def gdelt_file(stamp: datetime) -> list[Article] | None:
     url = f"{GDELT_FILES}/{stamp:%Y%m%d%H%M%S}.gkg.csv.zip"
     for attempt in range(3):
         try:

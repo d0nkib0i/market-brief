@@ -58,9 +58,9 @@ def group(articles: list[Article]) -> list[Event]:
     log.info("Filter: %d articles, %d distinct headlines", len(articles), len(unique))
 
     keys = sorted(unique, key=lambda k: (-copies[k], k))
-    tokens = {k: _tokens(unique[k].title) for k in keys}
+    tokens = {k: words_in(unique[k].title) for k in keys}
     frequency = Counter(t for ts in tokens.values() for t in ts)
-    vectors = {k: _vector(tokens[k], frequency, len(keys)) for k in keys}
+    vectors = {k: word_vector(tokens[k], frequency, len(keys)) for k in keys}
 
     centres: list[dict[str, float]] = []  # sum of the members' vectors
     lengths: list[float] = []  # squared length of each centre
@@ -116,10 +116,10 @@ _REACTION = re.compile(r"""['‘“"].+['’”"]|!|\b(condemn|react|slam|urge|p
 def headline_for(articles: list[Article]) -> str:
     """The headline that best covers what all the others say, so a story leads
     with "US strikes Cuba" and not with one country's reaction to it."""
-    counts = Counter(t for a in articles for t in _tokens(a.title))
+    counts = Counter(t for a in articles for t in words_in(a.title))
 
     def fit(article: Article) -> float:
-        words = _tokens(article.title)
+        words = words_in(article.title)
         reaction = 0.7 if _REACTION.search(article.title) else 1.0
         return reaction * sum(counts[w] for w in words) / (len(words) + 3)
 
@@ -128,7 +128,7 @@ def headline_for(articles: list[Article]) -> str:
 
 def event_words(event: Event, count: int = 6) -> set[str]:
     """The words that sum up an event: those in at least a third of its headlines."""
-    seen = Counter(t for a in event.articles for t in _tokens(a.title))
+    seen = Counter(t for a in event.articles for t in words_in(a.title))
     needed = max(1, len(event.articles) / 3)
     return {w for w, n in seen.most_common(count) if n >= needed}
 
@@ -142,7 +142,7 @@ _ALIASES = {
 }
 
 
-def _tokens(title: str) -> list[str]:
+def words_in(title: str) -> list[str]:
     # "US" is a country but "us" is a stop word, so resolve it before lowering.
     title = re.sub(r"\b(?:US|U\.S\.?|USA)(?!\w)", " america ", title)
     title = re.sub(r"\b(?:UN|U\.N\.?)(?!\w)", " nations ", title)
@@ -162,7 +162,7 @@ def _stem(word: str) -> str:
     return word
 
 
-def _vector(words: list[str], frequency: Counter, total: int) -> dict[str, float]:
+def word_vector(words: list[str], frequency: Counter, total: int) -> dict[str, float]:
     raw = {w: math.log(1 + total / frequency[w]) for w in words}
     length = math.sqrt(sum(v * v for v in raw.values())) or 1.0
     return {w: v / length for w, v in raw.items()}

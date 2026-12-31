@@ -35,6 +35,9 @@ def choose(brief: dict, earlier: list[dict], prices: Prices | None) -> dict[str,
 
     groups: dict[str, list[dict]] = {"long_shot": [], "medium": [], "steady": []}
     for ticker in _best_first(month):
+        past = month[ticker]["stock"].get("past")
+        if past and past["up"] * 2 < past["count"]:
+            continue  # news like this has mostly not helped it
         if (profile := profiles.get(ticker)) and _group(known[ticker], profile) == "steady":
             _add(groups["steady"], month[ticker], profile)
     for ticker in _best_first(today):

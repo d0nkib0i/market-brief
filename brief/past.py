@@ -18,19 +18,21 @@ from .prices import YEARS_BACK, Prices
 
 log = logging.getLogger(__name__)
 MARKET = "SPY"  # a fund that follows the 500 biggest US companies
-SHORTLIST = 24  # events the AI chooses from
+SHORTLIST = 30  # events the AI chooses from
 MIN_EVENTS = 4  # fewer than this says nothing about a share
 SETTLED = 7  # days before an event counts as past, so today's story isn't compared with itself
 SPACING = 5  # days; news of the same kind closer together than this is one event
 CLOSE_MATCH = 0.3  # how alike the words must be when there is no AI to choose
 
-CHOOSER = """Above is a news story from today, then a numbered list of older news. Choose the older news that is the same kind of \
-event and would push the same companies' shares the same way.
+CHOOSER = """Above is a news story from today, then a numbered list of older news.
 
-- The same kind of event in another country or at another company counts, if it would matter to the same industries.
-- Leave out news that only shares a name or a place with today's story.
-- Leave out news that points the other way, like a ceasefire when today's story is an attack, or a rate cut when it is a rise.
-- Choose none if nothing fits. A short list of good matches is better than a long one."""
+- kind: what sort of event today's story is, in 3 to 8 words, such as "new US tariff on a metal", "attack on oil tankers", \
+"ceasefire in a war" or "company settles a lawsuit".
+- matches: the numbers of the older news that is that same kind of event. The same thing must have happened: a tariff matches \
+a tariff, not a trade deal, and an attack matches an attack, not a threat, a prisoner swap or a ceasefire. It can be in another \
+country or at another company if it would matter to the same industries. Sharing a name or a place is not enough.
+
+Most of the list won't match. Leave matches empty if nothing does."""
 
 
 def load(today: str) -> list[dict]:
@@ -51,8 +53,8 @@ def similar(story: dict, events: list[dict], model: Model | None = None) -> list
         return []
     if model:
         listing = "\n".join(f"{i}. {e['headline']}" for i, e in enumerate(options, 1))
-        shape = {"type": "object", "required": ["matches"], "properties": {
-            "matches": {"type": "array", "maxItems": 12, "items": {"type": "integer", "enum": list(range(1, len(options) + 1))}}}}
+        shape = {"type": "object", "required": ["kind", "matches"], "properties": {
+            "kind": {"type": "string"}, "matches": {"type": "array", "maxItems": 12, "items": {"type": "integer", "enum": list(range(1, len(options) + 1))}}}}
         today = f"{story['headline']}\n{story.get('what_happened', '')}\n{story['effect']}"
         answer = model.ask(f"<today>\n{today}\n</today>\n\n<older_news>\n{listing}\n</older_news>", CHOOSER, shape)
         chosen = [options[i - 1] for i in dict.fromkeys(answer["matches"])] if answer else []

@@ -25,7 +25,8 @@ export default function About() {
         <p>
           Picks are companies the day&apos;s news could lift, at most two in each group. A company ranks higher when its
           story matters more, when the story is about the company itself, when several stories agree, and when its shares
-          did well around similar past events. The AI suggests the companies. The groups come from size and price
+          did well around similar past events. The AI suggests the companies, then judges each one a second time without
+          seeing its first answer. If the two disagree, the company isn&apos;t picked. The groups come from size and price
           history:
         </p>
         <ul>

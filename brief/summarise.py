@@ -56,6 +56,22 @@ For each sentence, copy the part of the articles that covers the same point into
 Then set "supported" to true only if the articles say the same thing. Set it to false if the sentence gets wrong who did \
 something, what happened, a name, a number, a date or a place, or states as fact something the articles only report as a claim."""
 
+JUDGE = """Work out what the news above means for the profits of each company in the list. Judge each one afresh.
+
+- change: one short sentence on what this news makes more or less likely for the company, and why that matters to it. \
+Name what changes, such as the price of what it sells, its orders, its costs or its customers.
+- profits: "higher", "lower" or "unclear". Use "unclear" if the news changes little for this company or could go either way.
+- risk: one short sentence on what could make the opposite happen.
+
+Examples of the reasoning:
+- A ceasefire makes new weapons orders less likely, so a weapons maker's profits may be lower. An attack does the opposite.
+- A threat to oil supply raises the oil price, so an oil producer's profits may be higher and an airline's lower.
+- A tariff on a metal raises its price in the country that sets it, so a miner there may earn more. A miner that exports to \
+that country may earn less.
+- A trade dispute with a country where the company has no business changes little, so it is unclear.
+
+Never suggest buying or selling, and don't add figures."""
+
 EDITOR = """Choose one story from the list above for the "Also interesting" slot of a daily news brief: something worth knowing even \
 though stock markets will ignore it. Prefer science, discovery, nature, history and unusual world events. Avoid \
 celebrities, crime, adverts and local news. Answer with the number of the best story, or 0 if none fits."""
@@ -98,6 +114,7 @@ class Writer:
             faults = check.problems(draft, material) or self._unsupported(draft, material)
             if not faults:
                 draft["stocks"] += self._smaller(event, draft, material)
+                self._judge(draft)
                 return _tidy(draft, sources)
             log.debug("Draft %d of %r rejected: %s", attempt, event.title[:60], "; ".join(faults)[:600])
         return None
@@ -120,6 +137,34 @@ class Writer:
         chosen = [{"ticker": s["ticker"], "link": s["because"], "risk": s["risk"], "direction": "up"}
                   for s in (answer or {"stocks": []})["stocks"]]
         return [s for s in chosen if not check.wording({"link": s["link"], "risk": s["risk"]}, f"{material}\n{listing}")]
+
+    def _judge(self, draft: dict) -> None:
+        """Asks again, from the finished story alone, which way each company is
+        likely to go. A direction only stands if both answers agree."""
+        if not draft["stocks"]:
+            return
+        known = config.companies()
+        about = {s["ticker"]: known[s["ticker"]].does or known[s["ticker"]].sector for s in draft["stocks"]}
+        listing = "\n".join(f"{t}: {known[t].name}, {what}" for t, what in about.items())
+        text = {"type": "string"}
+        row = {"type": "object", "required": ["change", "profits", "risk"], "properties": {
+            "change": text, "profits": {"type": "string", "enum": ["higher", "lower", "unclear"]}, "risk": text}}
+        shape = {"type": "object", "properties": {t: row for t in about}, "required": list(about)}
+        news = f"<news>\n{draft['headline']}\n{draft['what_happened']}\n</news>"
+        try:
+            answer = self.model.ask(news, f"<companies>\n{listing}\n</companies>\n\n{JUDGE}", shape) or {}
+        except Unavailable:
+            answer = {}
+        for stock in draft["stocks"]:
+            verdict = answer.get(stock["ticker"])
+            # The AI is told the same about, say, every defence company, so if its
+            # answers for them differ, that is chance. The majority decides.
+            alike = [answer[t]["profits"] for t in answer if about[t] == about[stock["ticker"]]]
+            expected = {"up": "higher", "down": "lower"}.get(stock["direction"])
+            if not verdict or verdict["profits"] != expected or alike.count(expected) * 2 <= len(alike):
+                stock["direction"] = "unclear"
+            if verdict and not check.wording({"change": verdict["change"], "risk": verdict["risk"]}, news):
+                stock |= {"link": verdict["change"], "risk": verdict["risk"]}
 
     def _unsupported(self, draft: dict, material: str) -> list[str]:
         sentences = [draft["headline"], *check.sentences(draft["what_happened"])]

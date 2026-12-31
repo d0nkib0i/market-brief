@@ -53,6 +53,10 @@ OBJECTION = verdict(True, False, True)
 NONE_SMALLER = {"stocks": []}
 
 
+def judged(profits="higher", *tickers):
+    return {t: {"change": "Higher oil prices lift its income.", "profits": profits, "risk": "Oil could fall."} for t in tickers or ["SHEL"]}
+
+
 def test_a_sound_draft_passes():
     assert check.problems(draft(), TEXT) == []
 
@@ -128,16 +132,16 @@ def writer(monkeypatch):
 
 
 def test_a_draft_that_passes_is_published(writer):
-    result = writer(answer(), OK, NONE_SMALLER).write(EVENT, SOURCES)
+    result = writer(answer(), OK, NONE_SMALLER, judged()).write(EVENT, SOURCES)
     assert result["stocks"] == [{"ticker": "SHEL", "name": "Shell", "sector": "Oil & gas", "direction": "up",
-                                 "link": "Sells oil and gas.", "risk": "A ceasefire could reopen the route."}]
+                                 "link": "Higher oil prices lift its income.", "risk": "Oil could fall."}]
     assert result["what_happened"] == draft()["what_happened"]
     assert result["confidence"] == "medium"  # one source can't support "high"
     assert "evidence" not in result
 
 
 def test_missing_full_stops_are_added(writer):
-    result = writer(answer(headline="Tankers hit mines.", effect="Oil may rise"), OK, NONE_SMALLER).write(EVENT, SOURCES)
+    result = writer(answer(headline="Tankers hit mines.", effect="Oil may rise"), OK, NONE_SMALLER, judged()).write(EVENT, SOURCES)
     assert (result["headline"], result["effect"]) == ("Tankers hit mines", "Oil may rise.")
 
 
@@ -145,7 +149,7 @@ def test_a_rejected_draft_is_rewritten_with_the_reasons(writer):
     w = writer(answer(effect="Oil may rise 10%."), answer(), OBJECTION)
     assert w.write(EVENT, SOURCES) is None  # the second draft failed the AI check
     assert "the figure 10 is not in the sources" in w.model.requests[1][1]
-    assert writer(answer(), OBJECTION, answer(), OK, NONE_SMALLER).write(EVENT, SOURCES)
+    assert writer(answer(), OBJECTION, answer(), OK, NONE_SMALLER, judged()).write(EVENT, SOURCES)
 
 
 def test_a_draft_that_could_not_be_checked_is_never_published(writer):
@@ -157,7 +161,7 @@ def test_a_failed_request_falls_back_to_headlines(writer):
 
 
 def test_the_model_can_only_pick_companies_that_fit_the_story(writer):
-    w = writer(answer(), OK, NONE_SMALLER)
+    w = writer(answer(), OK, NONE_SMALLER, judged())
     w.write(EVENT, SOURCES)
     offered = w.model.requests[0][2]["properties"]["stocks"]["items"]["properties"]["ticker"]["enum"]
     assert "SHEL" in offered and len(offered) <= summarise.OPTIONS
@@ -166,12 +170,30 @@ def test_the_model_can_only_pick_companies_that_fit_the_story(writer):
 def test_smaller_companies_are_added_unless_their_wording_fails(writer):
     good = {"ticker": "FRO", "because": "Tanker owners earn more when routes are longer", "risk": "The strait could reopen."}
     bad = {"ticker": "APA", "because": "It could earn 30% more.", "risk": "Oil could fall."}
-    result = writer(answer(), OK, {"stocks": [good, bad]}).write(EVENT, SOURCES)
+    result = writer(answer(), OK, {"stocks": [good, bad]}, judged("higher", "SHEL", "FRO")).write(EVENT, SOURCES)
     assert [(s["ticker"], s["direction"]) for s in result["stocks"]] == [("SHEL", "up"), ("FRO", "up")]
-    assert result["stocks"][1]["link"] == "Tanker owners earn more when routes are longer."
     # A failed request costs the smaller companies, not the story.
     for fault in (None, model.Unavailable("time limit reached")):
-        assert len(writer(answer(), OK, fault).write(EVENT, SOURCES)["stocks"]) == 1
+        assert len(writer(answer(), OK, fault, judged()).write(EVENT, SOURCES)["stocks"]) == 1
+
+
+@pytest.mark.parametrize("verdict, direction", [
+    (judged("higher"), "up"), (judged("lower"), "unclear"), (judged("unclear"), "unclear"),
+    (None, "unclear"), (model.Unavailable("time limit reached"), "unclear"),
+])
+def test_a_direction_needs_two_answers_that_agree(writer, verdict, direction):
+    result = writer(answer(), OK, NONE_SMALLER, verdict).write(EVENT, SOURCES)
+    assert result["stocks"][0]["direction"] == direction
+
+
+def test_companies_described_the_same_way_go_by_majority(writer):
+    arms = [{"ticker": t, "direction": "up", "link": "x", "risk": "y"} for t in ("LMT", "RTX", "NOC")]
+    split = judged("unclear", "LMT", "NOC") | judged("higher", "RTX")
+    result = writer(answer(stocks=arms), OK, NONE_SMALLER, split).write(EVENT, SOURCES)
+    assert [s["direction"] for s in result["stocks"]] == ["unclear"] * 3
+    split = judged("higher", "LMT", "NOC") | judged("unclear", "RTX")
+    result = writer(answer(stocks=arms), OK, NONE_SMALLER, split).write(EVENT, SOURCES)
+    assert [s["direction"] for s in result["stocks"]] == ["up", "unclear", "up"]
 
 
 def test_only_smaller_companies_are_offered_as_smaller():

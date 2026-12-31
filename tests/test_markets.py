@@ -118,7 +118,7 @@ def test_the_ai_chooses_from_the_shortlist():
     class Chooser:
         def ask(self, material, task, schema):
             assert "Gold hits record" not in material  # shares no words with the story
-            return {"matches": [1, 1]}
+            return {"kind": "export limits", "matches": [1, 1]}
 
     events = [past_event("2026-03-01"), past_event("2026-05-01", "Gold hits record in London")]
     assert [e["date"] for e in past.similar(STORY, events, Chooser())] == ["2026-03-01"]
@@ -206,6 +206,11 @@ def test_the_steadier_group_draws_on_earlier_briefs():
     groups = picks.choose(day(story(1, call("CCJ"))), earlier, Lines())
     assert tickers(groups) == {"long_shot": [], "medium": ["CCJ"], "steady": ["JPM"]}
     assert groups["steady"][0]["stories"] == 2
+
+
+def test_a_steadier_pick_needs_past_events_on_its_side():
+    against = call("XOM", past={"count": 9, "up": 4, "middle": -0.7})
+    assert not any(picks.choose(day(story(1, against)), [], Lines()).values())
 
 
 def test_picks_need_a_clear_rise():

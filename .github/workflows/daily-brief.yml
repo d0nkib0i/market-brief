@@ -1,0 +1,106 @@
+name: Daily brief
+
+on:
+  schedule:
+    # 04:17 UTC. The AI runs on this machine's processor, so a brief can take
+    # an hour. GitHub can also start scheduled runs late, more so on the hour,
+    # hence the odd minute.
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+  push: # republish the site when its code changes, without making a new brief
+    branches: [main]
+    paths: ["web/**"]
+
+permissions:
+  contents: write # save the locked brief to data/
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily-brief
+
+jobs:
+  brief:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+
+      # Both of these stop the run at once if a setting is missing, rather than
+      # after the AI has worked for an hour.
+      - name: Check the password is set
+        if: github.event_name != 'push'
+        env:
+          BRIEF_PASSWORD: ${{ secrets.BRIEF_PASSWORD }}
+        run: |
+          if [ -z "$BRIEF_PASSWORD" ]; then
+            echo "::error::Add a secret named BRIEF_PASSWORD in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Check GitHub Pages is on
+        id: pages
+        uses: actions/configure-pages@v6
+
+      - uses: actions/setup-python@v7
+        if: github.event_name != 'push'
+        with:
+          python-version: "3.13"
+          # No pip cache: the AI engine is compiled for the processor it runs on,
+          # and the next run may get a different one.
+
+      - uses: actions/cache@v6
+        if: github.event_name != 'push'
+        with:
+          path: models
+          key: ${{ hashFiles('brief/model.py') }}
+
+      - name: Make today's brief
+        if: github.event_name != 'push'
+        env:
+          AI_MINUTES: 90
+          BRIEF_PASSWORD: ${{ secrets.BRIEF_PASSWORD }}
+          MARKETAUX_API_KEY: ${{ secrets.MARKETAUX_API_KEY }}
+          ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+        run: |
+          pip install -q -r requirements.txt
+          python -m brief
+
+      - name: Save it
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "Brief for $(date -u +%F)"
+          git pull --rebase
+          git push
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build the site
+        working-directory: web
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_TELEMETRY_DISABLED: 1
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/out
+
+  deploy:
+    needs: brief
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

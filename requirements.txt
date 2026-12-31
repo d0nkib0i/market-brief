@@ -1,0 +1,4 @@
+cryptography>=46,<52
+requests>=2.32,<3
+trafilatura>=2.0,<3
+llama-cpp-python==0.3.38  # runs the AI model; compiled on install, so it needs a C++ compiler

@@ -1,0 +1,21 @@
+name: Tests
+
+on:
+  push:
+    paths: ["brief/**", "config/**", "tests/**", "requirements.txt"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      # The tests use a stand-in for the AI, so its slow-to-compile engine is left out.
+      - run: grep -v llama requirements.txt | pip install -q -r /dev/stdin pytest
+      - run: python -m pytest -q

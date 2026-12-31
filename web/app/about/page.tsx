@@ -21,6 +21,12 @@ export default function About() {
           with the outlets&apos; own headlines instead. Mistakes can still get through, so follow the source links for
           anything that matters to you.
         </p>
+        <h2>How top picks are chosen</h2>
+        <p>
+          Up to three companies a day, each from a different sector. A company ranks higher when its story matters more,
+          when the story is about the company itself, and when several stories point the same way. They are the
+          strongest links to the news, not the best shares to own.
+        </p>
         <h2>Who can read it</h2>
         <p>
           Only people with the password. Every brief is locked before it goes online and opened on your own device. Your

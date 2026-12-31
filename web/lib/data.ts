@@ -22,6 +22,7 @@ export interface Story {
   mode: "ai" | "headlines";
   topic: string;
   topic_label: string;
+  score: number; // how much the news matters, 0 to 100
   outlets: number;
   headline: string;
   what_happened?: string;

@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    paths: ["brief/**", "config/**", "tests/**", "requirements.txt"]
+    paths: ["brief/**", "config/**", "tests/**", "requirements.txt", "web/lib/**"]
   pull_request:
 
 permissions:
@@ -19,3 +19,8 @@ jobs:
       # The tests use a stand-in for the AI, so its slow-to-compile engine is left out.
       - run: grep -v llama requirements.txt | pip install -q -r /dev/stdin pytest
       - run: python -m pytest -q
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm test
+        working-directory: web

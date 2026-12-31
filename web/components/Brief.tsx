@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import type { Brief, Direction, Level, Source, Stock, Story } from "@/lib/data";
 import { longDate, minutes, shortDate } from "@/lib/data";
+import { topPicks } from "@/lib/picks";
 import { Stale } from "./Stale";
 
 export function BriefView({ brief, latest = false }: { brief: Brief; latest?: boolean }) {
@@ -16,6 +18,7 @@ export function BriefView({ brief, latest = false }: { brief: Brief; latest?: bo
 
       <div className="columns">
         <div>
+          <TopPicks stories={brief.stories} />
           <nav className="glance" aria-label="Today's stories">
             <ol>
               {brief.stories.map((story) => (
@@ -55,6 +58,33 @@ export function BriefView({ brief, latest = false }: { brief: Brief; latest?: bo
         </aside>
       </div>
     </>
+  );
+}
+
+function TopPicks({ stories }: { stories: Story[] }) {
+  const picks = topPicks(stories);
+  return (
+    <section className="effect picks" aria-labelledby="top-picks">
+      <h2 id="top-picks">Top picks</h2>
+      {picks.length === 0 ? (
+        <p>No company stood out. None of these stories points clearly up or down for one.</p>
+      ) : (
+        <>
+          <p className="quiet">The companies most tied to this day&apos;s news. Not a suggestion to buy or sell.</p>
+          <ul className="stocks">
+            {picks.map(({ stock, story, stories: count }) => (
+              <StockRow key={stock.ticker} stock={stock}>
+                <span className="pick-story">
+                  <a href={`#${story.id}`}>{story.headline}</a>
+                  {count > 1 && ` and ${count - 1} more`}
+                </span>
+                <Confidence level={story.confidence} />
+              </StockRow>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -114,7 +144,7 @@ const ARROWS: Record<Direction, [string, string]> = {
   unclear: ["", "exposed"],
 };
 
-function StockRow({ stock }: { stock: Stock }) {
+function StockRow({ stock, children }: { stock: Stock; children?: ReactNode }) {
   const [arrow, words] = ARROWS[stock.direction];
   return (
     <li>
@@ -126,6 +156,7 @@ function StockRow({ stock }: { stock: Stock }) {
         {words}
       </span>
       <span className="stock-link">{stock.link}</span>
+      {children}
     </li>
   );
 }

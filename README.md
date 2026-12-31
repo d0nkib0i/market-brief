@@ -68,6 +68,9 @@ Copy `.env.example` to `.env` first and fill in the password. `python -m brief r
 
 A draft that fails gets one rewrite. If that fails too, the story runs with the outlets' headlines and no predictions.
 
+The site picks each day's **top picks** itself (`web/lib/picks.ts`): up to three companies, one per sector, with the
+strongest link to that day's news.
+
 ## Things you'll want to edit
 
 - `config/companies.json`: the only companies a story can link to.

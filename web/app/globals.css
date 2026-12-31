@@ -161,3 +161,9 @@ button:disabled { opacity: 0.6; cursor: default; }
 .problem { color: var(--down); font-size: 0.9375rem; }
 .problem:empty { display: none; }
 .lock-button { margin-top: 0.9rem; }
+
+.picks { margin: 0 0 1.75rem; }
+.picks h2 { font-size: 1.15rem; font-weight: 750; }
+.pick-story { font-size: 0.9375rem; line-height: 1.4; margin-top: 0.2rem; }
+.picks .confidence { grid-column: 1 / -1; margin-top: 0.2rem; }
+.picks .pick-story { grid-column: 1 / -1; }

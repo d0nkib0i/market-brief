@@ -3,6 +3,10 @@
 
 const DATA = `${process.env.NEXT_PUBLIC_BASE_PATH}/data/`;
 
+// GitHub Pages lets browsers keep a file for 10 minutes. After a password
+// change, an old lock would refuse the new password, so always ask for the latest.
+const LATEST: RequestInit = { cache: "no-cache" };
+
 interface Lock {
   salt: string;
   iterations: number;
@@ -11,7 +15,7 @@ interface Lock {
 
 /** null means that no brief has been made yet. */
 export async function readLock(): Promise<Lock | null> {
-  const response = await fetch(`${DATA}lock.json`);
+  const response = await fetch(`${DATA}lock.json`, LATEST);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
@@ -37,7 +41,7 @@ export async function fits(key: CryptoKey, lock: Lock): Promise<boolean> {
 }
 
 export async function readFile<T>(key: CryptoKey, name: string): Promise<T> {
-  const response = await fetch(`${DATA}${name}.enc`);
+  const response = await fetch(`${DATA}${name}.enc`, LATEST);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const plain = await decrypt(key, new Uint8Array(await response.arrayBuffer()));
   return JSON.parse(new TextDecoder().decode(plain));

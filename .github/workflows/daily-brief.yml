@@ -26,8 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Both of these stop the run at once if a setting is missing, rather than
-      # after the AI has worked for an hour.
+      # The checks for the password and GitHub Pages stop the run at once if a
+      # setting is missing, rather than after the AI has worked for an hour.
       - name: Check the password is set
         if: github.event_name != 'push'
         env:
@@ -36,6 +36,24 @@ jobs:
           if [ -z "$BRIEF_PASSWORD" ]; then
             echo "::error::Add a secret named BRIEF_PASSWORD in Settings > Secrets and variables > Actions."
             exit 1
+          fi
+
+      # The brief works without share prices, so this only warns.
+      - name: Check the share price key
+        if: github.event_name != 'push'
+        env:
+          MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
+        run: |
+          if [ -z "$MASSIVE_API_KEY" ]; then
+            echo "Share price key: not set"
+            exit 0
+          fi
+          status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+            -H "Authorization: Bearer $MASSIVE_API_KEY" \
+            https://api.massive.com/v2/aggs/ticker/SPY/prev || true)
+          echo "Share price key: HTTP $status"
+          if [ "$status" = 401 ]; then
+            echo "::warning::MASSIVE_API_KEY was refused, so this brief will have no top movers or past price moves."
           fi
 
       - name: Check GitHub Pages is on
